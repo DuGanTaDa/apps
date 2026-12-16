@@ -65,7 +65,7 @@ def main():
             local = build/'local'
             local.mkdir()
             shutil.copytree(ROOT/'src', build/'src')
-            shutil.copyfile(ROOT/'Cargo.toml.in', build/'Cargo.toml')
+            shutil.copyfile(ROOT/'Cargo.toml', build/'Cargo.toml')
             setup = (ROOT/'watch/setup.rs').read_text() + '\n' + (ROOT/'watch/icon_start.rs').read_text()
             (build/'src/v4_setup.rs').write_text(setup)
             import assets

@@ -1,5 +1,5 @@
 [package]
-name = "doom-wp2"
+name = "cmf-doom"
 edition = "2021"
 version = "0.1.0"
 publish = false

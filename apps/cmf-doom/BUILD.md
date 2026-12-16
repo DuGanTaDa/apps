@@ -16,6 +16,6 @@ python -B build_app.py --deps DEPS --output "$env:TEMP/CMF Doom.wp2app"
 
 The builder downloads the manifest and 40 archive banks from [CMF Arcade](https://dugantada.github.io/CMF-Arcade/). It checks each bank and the pinned SHA-256 of the complete archive before reading game content. It reconstructs the supported IWAD in memory to derive lookup tables and instrument parameters. Game data is still a build input. A local WAD is unnecessary.
 
-The builder adapts the external GPLv2 PureDOOM engine, compiles the C and Rust sources in a temporary directory using Cargo.toml.in, checks the generated table against the hosted format and packs the watch app. It emits only the watch package. This is a standalone build pending integration with FMC tooling.
+The builder adapts the external GPLv2 PureDOOM engine, compiles the C and Rust sources in a temporary directory using Cargo.toml, checks the generated table against the hosted format and packs the watch app. It emits only the watch package. This is a standalone build pending integration with FMC tooling.
 
 At first launch the browser transfers all 41 files, including the table, to the watch. See [setup instructions](store.md).

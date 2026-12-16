@@ -223,7 +223,7 @@ def link():
     ld=ld.replace('KEEP(*(.entry))','APP_BASE = .; KEEP(*(.entry))').replace('/DISCARD/','.work : { KEEP(*(.work)) } > WORK\n  /DISCARD/')
     from launcher import icon_script
     (L/'game.ld').write_text(icon_script(ld))
-    (L/'Cargo.toml').write_text(Path('Cargo.toml').read_text().replace('doom-wp2','doom-lite').replace('local/sdk',str(DEPS/'sdk').replace('\\','/')))
+    (L/'Cargo.toml').write_text(Path('Cargo.toml').read_text().replace('cmf-doom','doom-lite').replace('local/sdk',str(DEPS/'sdk').replace('\\','/')))
     rs=Path('src/main.rs').read_text().replace('FILE_CHUNK, ','')
     rs=rs[:rs.index('// Synchronous')]+rs[rs.index('#[no_mangle]'):]
     rs=rs[:rs.index('const FILES')]+Path('src/lite_io.rs').read_text()+rs[rs.index('fn draw'):]
