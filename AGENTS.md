@@ -16,7 +16,7 @@ is what an agent needs on top.
   An app's own files on NAND for data over the 4 KiB `save` blob (`file_read`/`file_write`/`file_delete`, "Files")
   and the speaker (`audio_*`, "Audio") need the loader of 2026-11-21; the mic (`mic_*`) and the stock emoji
   (`emoji_read`) loader 6; `-22` on an older one. The simulator models files, audio and mic.
-- `.sdk/wp2-apps/docs/storage-inspection.md`: read-only device storage metadata and bounded scans; requires a loader with storage service v1. Probe with `Storage::open`, not the ABI minor. Installed icons use `Batch::installed_app_icon` with `IconSize`. The desktop simulator has no LVGL; verify icon rendering in QEMU.
+- `.sdk/wp2-apps/docs/storage-inspection.md`: read-only device storage metadata and bounded scans; requires a loader with storage service v1. Probe with `Storage::open`, not the ABI minor. Installed icons use `Batch::installed_app_icon` with `IconSize`. The desktop simulator has no LVGL; verify icon rendering in QEMU. Optional `Storage::volume(partition_index)` reports a verified mounted volume; probe for support and keep partition reservations as the older-loader fallback. `/NAND2:` recording capacity is separate from app storage. This needs the loader containing the mounted-volume query, not a firmware/stub update.
 - `apps/vibration-lab` (template, canvas), `apps/ui-gallery` (stock LVGL widgets), `apps/sky-hop` (a game): worked
   examples. More in `.sdk/wp2-apps/sdk/examples` (`hello` and `herdr-agents` have a widget and a page).
 
@@ -38,6 +38,8 @@ the app (~10 KiB, any loader, in the simulator too), measured in pixels. The 16 
 `cmf_wp2_ui::text` is for pixel-art looks only. From loader 7 a status bar (the time, GPS bars) sits centred at
 y = 4, about 72 px wide, over every app: keep titles clear of the top ~30 px (`abi-1.4.md`, "Status bar").
 
+The current SDK also provides `Api::touch_moves`, `TOUCH_MOVE`, `Api::status_bar` and `Api::swipe_back`; probe their return values on older loaders (see `docs/abi-1.4.md`). `accent::Accent::open` probes the optional face-accent service; keep an app palette fallback (see `docs/accent-color.md`). WP3 loaders now provide GPS, heart rate and phone media; `Class::Music` remains unsupported there. LVGL bitmap assets can opt into RGB565+alpha using `Batch::set_image_alpha`; use the standard bitmap generator (see `docs/bitmap-assets.md`). These SDK additions do not install a new loader or change firmware.
+
 ## What an app can be
 
 One package can offer several of these; ask which the owner wants before building.
@@ -53,6 +55,24 @@ One package can offer several of these; ask which the owner wants before buildin
 
 The user adds a widget or a page on the watch: long press on the app's row in Apps → "Add widget" / "Add page".
 Details: `app-guide.md`, "Widget" and "Page". A "full-screen widget" means a page.
+
+## Memory and direct display
+
+The pinned SDK includes `cmf_wp2_app::memory::Memory::open(api)` and `api.display()`.
+Probe support before use. The Watch Pro 2 loader grants one arena per app and releases it
+on unload. Handle unsupported and insufficient-memory responses. Keep LVGL command
+records and `IMAGE_SRC` pixels in the app image. Arena pixels can feed synchronous `BLIT`.
+See the SDK's `docs/app-guide.md`, "Memory", and `docs/abi-1.4.md`, "Memory service v1".
+
+Direct display provides two RGB565 buffers on a Watch Pro 2 loader with that service.
+It is exclusive with LVGL mode for the app run. Follow frame leases and pause/resume
+handling in `docs/app-guide.md`, "Direct display". Older loaders, Watch 3 Pro and the
+desktop simulator return unsupported. The simulator also lacks the memory service.
+Compilation with this SDK does not upgrade an installed loader.
+
+Stub 12 adds Watch 3 Pro face formats on Watch Pro 2. Stub 13 adds opt-in animation
+replay on screen wake. Both need the matching patched firmware OTA. The SDK ABI remains
+1.3. See the SDK's `docs/abi-1.4.md` and `docs/recon.md` for the firmware requirements.
 
 ## Loop
 

@@ -181,8 +181,7 @@ fn all_screens_and_nested_full_catalog_fit_loader_budgets() {
     });
 }
 
-#[test]
-fn wp3_reference_pages_fit_with_home_and_system_kept_alive() {
+fn check_wp3_reference_pages(recording: Result<cmf_wp2_app::storage::Volume, i32>) {
     STATE.with(|s| *s.borrow_mut() = (Table::new(), 0, 0));
     let api = api();
     let lv = api.lv().unwrap();
@@ -195,6 +194,7 @@ fn wp3_reference_pages_fit_with_home_and_system_kept_alive() {
     let parts = crate::model::wp3_test_layout();
     let mut inv = Inventory::new();
     inv.ready = true;
+    inv.recording = recording;
     inv.count = 4;
     for (i, category) in [
         Category::App(0),
@@ -238,7 +238,7 @@ fn wp3_reference_pages_fit_with_home_and_system_kept_alive() {
     )
     .unwrap();
     system.visible(&mut b, false).unwrap();
-    for page in [Page::Nand, Page::Nor] {
+    for page in [Page::Nand, Page::Nor, Page::Recordings] {
         let view = ui::render(&mut b, &lv, page, &parts, Some(fs), &inv, false, false).unwrap();
         view.visible(&mut b, false).unwrap();
         for i in 0..parts.len() {
@@ -289,4 +289,24 @@ fn reference_navigation_returns_to_the_same_record_page() {
         Some(Page::Partition(2))
     );
     assert_eq!(Page::Partition(2).reference_parent(), None);
+}
+
+#[test]
+fn wp3_reference_pages_fit_with_live_recordings() {
+    check_wp3_reference_pages(Ok(cmf_wp2_app::storage::Volume {
+        mount: *b"/NAND2:\0\0\0\0\0\0\0\0\0",
+        total: 100 * 1048576,
+        free: 75 * 1048576,
+        allocation_unit: 2048,
+    }));
+}
+
+#[test]
+fn wp3_reference_pages_fit_with_an_older_loader() {
+    check_wp3_reference_pages(Err(-95));
+}
+
+#[test]
+fn wp3_reference_pages_fit_when_recording_storage_is_unavailable() {
+    check_wp3_reference_pages(Err(-5));
 }

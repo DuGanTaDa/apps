@@ -296,7 +296,7 @@ pub fn description(p: &Partition, wp3: bool) -> &'static str {
     if wp3 {
         match p.name() {
             "res_f" => {
-                return "Stock recordings and their index use /NAND2:. Its free space is not measured here or included in app storage.";
+                return "Stock recordings and their index use /NAND2:. This volume is separate from app storage.";
             }
             "dstorage" => {
                 return "Binary records for settings, health, GPS and coaching. The groups below show reserved capacity, not live usage.";
@@ -1054,7 +1054,7 @@ mod findings_tests {
         assert_eq!(purpose(&parts[8], true), "Voice recordings");
         assert_eq!(purpose(&parts[8], false), "Additional volume");
         assert!(description(&parts[8], true).contains("/NAND2:"));
-        assert!(description(&parts[8], true).contains("not measured"));
+        assert!(description(&parts[8], true).contains("separate from app storage"));
         assert_eq!(purpose(&parts[21], true), "Factory config");
         assert_eq!(purpose(&parts[22], true), "Factory writable");
         assert_eq!(purpose(&parts[23], true), "User settings");

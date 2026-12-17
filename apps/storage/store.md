@@ -13,8 +13,9 @@ CMF Watch Pro 2 or Watch 3 Pro running compatible patched firmware and an App Lo
 storage-inspection service v1 and model-correct stock fonts. Use the current loader for the watch model.
 No phone connection is needed. The same app uses each model's live partition table and writable-volume statistics.
 
-The overview covers the SDK's `/NAND:` app/file volume. The WP3 recording volume (`res_f`, mounted at `/NAND2:`) appears as
-a system reservation; its free space is not added to app storage. Profile capacities are shown only for
+The overview covers the SDK's `/NAND:` app/file volume. The WP3 recording volume (`res_f`, mounted at `/NAND2:`) has its own live used/free breakdown when the loader supports volume queries. Older loaders show its reserved capacity and an update message. Recording contents are never read, and this free space is not added to app storage.
+
+Profile capacities are shown only for
 exactly matched reference layouts and do not identify the NAND manufacturer. Unknown layouts retain live
 partition reservations without an inferred chip size.
 

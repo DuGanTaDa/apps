@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "none", no_std, no_main)]
+cmf_wp2_app::bitmaps!();
 mod inventory;
 #[cfg_attr(not(target_os = "none"), allow(dead_code))]
 mod model;
@@ -114,6 +115,9 @@ mod device {
         static mut NEXT: Inventory = Inventory::new();
         let inv = unsafe { &mut *core::ptr::addr_of_mut!(INVENTORY) };
         let next = unsafe { &mut *core::ptr::addr_of_mut!(NEXT) };
+        if let Ok(s) = &storage {
+            inv.load_recording(s, parts);
+        }
         if error < 0 {
             inv.error = error;
         }
@@ -209,6 +213,7 @@ mod device {
                             if fresh.is_some() {
                                 fs = fresh;
                             }
+                            inv.load_recording(s, parts);
                             next.reset();
                             reading = s.begin_scan().is_ok();
                             scan_count = None;
@@ -239,6 +244,7 @@ mod device {
                     5 => Some(Page::Nand),
                     6 => Some(Page::Nor),
                     8 => Some(Page::Accounting),
+                    9 => Some(Page::Recordings),
                     16..=31 => Some(Page::App((action - 16) as u8)),
                     32..=127 => Some(Page::File((action - 32) as u8)),
                     128..=157 => Some(Page::Partition((action - 128) as u8)),
@@ -319,6 +325,7 @@ mod device {
                         }
                     } else {
                         next.load_apps(s);
+                        next.recording = inv.recording;
                         next.ready = true;
                         s.cancel_scan().ok();
                         if next.error < 0 && inv.ready {

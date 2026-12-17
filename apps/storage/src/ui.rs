@@ -31,6 +31,7 @@ pub enum Page {
     RecordAreas(u8, u8),
     RecordArea(u8, u8),
     Accounting,
+    Recordings,
 }
 impl Page {
     pub fn reference_parent(self) -> Option<Self> {
@@ -157,6 +158,7 @@ enum Icon {
     Chip,
     Drive,
     Usage,
+    Music,
     App(char),
     Installed(u8),
     Document,
@@ -286,6 +288,12 @@ fn icon(b: &mut Batch, lv: &Lv, p: Obj, kind: Icon, x: i16, y: i16) -> Result<()
                 )?;
             }
             shape(b, p, x + 35, y + 3, 5, 5, stock::ACCENT, 3)?;
+        }
+        Icon::Music => {
+            let image = b.image(p)?;
+            b.set_image(image, crate::bitmaps::RECORDINGS.px, 44, 44)?;
+            b.align(image, Align::TopLeft, x, y)?;
+            b.flags(image, &[], &[Flag::Clickable, Flag::Scrollable])?;
         }
         Icon::Usage => {
             shape(b, p, x, y, 44, 44, stock::WHITE, 22)?;
@@ -453,6 +461,7 @@ fn row(
             3 => Icon::Folder,
             4..=6 => Icon::Chip,
             8 => Icon::Usage,
+            9 => Icon::Music,
             16..=31 => {
                 if name == "Storage" {
                     Icon::Drive
@@ -541,6 +550,73 @@ fn start(b: &mut Batch, lv: &Lv, page: Page, title: &str) -> Result<Screen, LvEr
         action_text_y: 0,
     })
 }
+// The overview and recording volume share the same capacity hierarchy.
+fn capacity_summary(
+    b: &mut Batch,
+    lv: &Lv,
+    root: Obj,
+    free_bytes: u32,
+    total_bytes: u32,
+    values: &[u32; 5],
+    height: i32,
+) -> Result<Obj, LvError> {
+    let summary = block(b, root, height)?;
+    let free = Text::bytes(free_bytes);
+    let (number, unit) = free
+        .as_str()
+        .split_once(' ')
+        .unwrap_or((free.as_str(), "B"));
+    let mut free_unit = Text::new();
+    let _ = write!(free_unit, "{} free", unit);
+    let nw = model::number_width(number);
+    let uw = match unit {
+        "MiB" => 94,
+        "KiB" => 89,
+        _ => 67,
+    };
+    let left = (418 - nw - 12 - uw) / 2;
+    label(
+        b,
+        summary,
+        number,
+        Rect::new(left, 0, nw + 4, 64),
+        2,
+        stock::WHITE,
+        0,
+        false,
+    )?;
+    label(
+        b,
+        summary,
+        free_unit.as_str(),
+        Rect::new(left + nw + 12, 29, uw + 4, 36),
+        1,
+        SECONDARY,
+        0,
+        false,
+    )?;
+    let mut caption = Text::new();
+    let _ = write!(
+        caption,
+        "{} used / {}",
+        Text::bytes(total_bytes - free_bytes).as_str(),
+        Text::bytes(total_bytes).as_str()
+    );
+    label(
+        b,
+        summary,
+        caption.as_str(),
+        Rect::new(40, 64, 338, 36),
+        1,
+        SECONDARY,
+        2,
+        false,
+    )?;
+    b.submit(lv)?;
+    chart(b, summary, 22, 106, 374, values)?;
+    Ok(summary)
+}
+
 pub fn render(
     b: &mut Batch,
     lv: &Lv,
@@ -553,6 +629,13 @@ pub fn render(
 ) -> Result<Screen, LvError> {
     let wp3 = model::wp3_reference(parts);
     let title = match page {
+        Page::Home
+            if parts
+                .iter()
+                .any(|p| p.device == 2 && p.file_id == 15 && p.name() == "res_f") =>
+        {
+            "App storage"
+        }
         Page::Home => "Storage",
         Page::Apps => "Apps",
         Page::Faces(_) => "Watch faces",
@@ -574,6 +657,7 @@ pub fn render(
         Page::RecordAreas(_, _) => "Record areas",
         Page::RecordArea(_, _) => "Record group",
         Page::Accounting => "Usage details",
+        Page::Recordings => "Voice recordings",
     };
     let mut s = start(b, lv, page, title)?;
     s.action_text_y = if parts.iter().any(|p| p.device == 2 && p.name() == "res_d")
@@ -608,60 +692,8 @@ pub fn render(
                     + visible.saturating_sub(1) as i16 * 18;
                 let rows = if legend_width > 374 { 2 } else { 1 };
                 // Keep the legend clear of the bar, with breathing room before the cards.
-                let summary = block(b, s.root, 156 + rows * 32)?;
-                let free = Text::bytes(f.free);
-                let (number, unit) = free
-                    .as_str()
-                    .split_once(' ')
-                    .unwrap_or((free.as_str(), "B"));
-                let mut free_unit = Text::new();
-                let _ = write!(free_unit, "{} free", unit);
-                let nw = model::number_width(number);
-                let uw = match unit {
-                    "MiB" => 94,
-                    "KiB" => 89,
-                    _ => 67,
-                };
-                let left = (418 - nw - 12 - uw) / 2;
-                label(
-                    b,
-                    summary,
-                    number,
-                    Rect::new(left, 0, nw + 4, 64),
-                    2,
-                    stock::WHITE,
-                    0,
-                    false,
-                )?;
-                label(
-                    b,
-                    summary,
-                    free_unit.as_str(),
-                    Rect::new(left + nw + 12, 29, uw + 4, 36),
-                    1,
-                    SECONDARY,
-                    0,
-                    false,
-                )?;
-                let mut caption = Text::new();
-                let _ = write!(
-                    caption,
-                    "{} used / {}",
-                    Text::bytes(f.total - f.free).as_str(),
-                    Text::bytes(f.total).as_str()
-                );
-                label(
-                    b,
-                    summary,
-                    caption.as_str(),
-                    Rect::new(40, 64, 338, 36),
-                    1,
-                    SECONDARY,
-                    2,
-                    false,
-                )?;
-                b.submit(lv)?;
-                chart(b, summary, 22, 106, 374, &values)?;
+                let summary =
+                    capacity_summary(b, lv, s.root, f.free, f.total, &values, 156 + rows * 32)?;
                 b.flags(summary, &[Flag::Clickable], &[])?;
                 s.bind(b, summary, 8)?;
                 b.submit(lv)?;
@@ -758,6 +790,25 @@ pub fn render(
                 3,
                 false,
             )?;
+            if parts
+                .iter()
+                .any(|p| p.device == 2 && p.file_id == 15 && p.name() == "res_f")
+            {
+                let label = inv.recording.ok().map(|v| {
+                    let mut t = Text::bytes(v.free);
+                    let _ = write!(t, " free");
+                    t
+                });
+                row(
+                    b,
+                    lv,
+                    &mut s,
+                    "Voice recordings",
+                    label.as_ref().map_or("Storage details", Text::as_str),
+                    9,
+                    true,
+                )?;
+            }
             row(b, lv, &mut s, "System storage", "Firmware & data", 4, true)?;
             row(
                 b,
@@ -1023,6 +1074,50 @@ pub fn render(
                 )?;
             }
         }
+        Page::Recordings => {
+            match inv.recording {
+                Ok(v) => {
+                    capacity_summary(
+                        b,
+                        lv,
+                        s.root,
+                        v.free,
+                        v.total,
+                        &[v.total - v.free, 0, 0, 0, v.free],
+                        156,
+                    )?;
+                }
+                Err(-95) | Err(-22) => note(
+                    b,
+                    lv,
+                    s.root,
+                    "Live recording usage needs an updated App Loader.",
+                )?,
+                Err(_) => note(
+                    b,
+                    lv,
+                    s.root,
+                    "Recording usage is unavailable. Refresh to try again.",
+                )?,
+            }
+            if let Some(i) = parts
+                .iter()
+                .position(|p| p.device == 2 && p.file_id == 15 && p.name() == "res_f")
+            {
+                if inv.recording.is_err() {
+                    value(b, lv, &mut s, "Reserved capacity", parts[i].allocated)?;
+                }
+                row(
+                    b,
+                    lv,
+                    &mut s,
+                    "Storage layout",
+                    "Partition & reservation",
+                    128 + i as u16,
+                    true,
+                )?;
+            }
+        }
         Page::Partition(i) => {
             let p = &parts[i as usize];
             note(b, lv, s.root, model::description(p, wp3))?;
@@ -1037,8 +1132,27 @@ pub fn render(
                 0,
                 false,
             )?;
-            if wp3 && p.name() == "res_f" {
+            if p.device == 2 && p.file_id == 15 && p.name() == "res_f" {
                 row(b, lv, &mut s, "Mount", "/NAND2:", 0, false)?;
+                match inv.recording {
+                    Ok(v) => {
+                        value(b, lv, &mut s, "Usable space", v.total)?;
+                        value(b, lv, &mut s, "Used", v.total - v.free)?;
+                        value(b, lv, &mut s, "Free", v.free)?;
+                    }
+                    Err(-95) | Err(-22) => note(
+                        b,
+                        lv,
+                        s.root,
+                        "Live recording usage needs an updated App Loader.",
+                    )?,
+                    Err(_) => note(
+                        b,
+                        lv,
+                        s.root,
+                        "Recording usage is unavailable. Refresh to try again.",
+                    )?,
+                }
             }
             if !model::record_areas(parts, p).is_empty() {
                 row(b, lv, &mut s, "Record areas", "15 groups", 158, false)?;
