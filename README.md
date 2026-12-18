@@ -9,6 +9,7 @@ An app runs on a watch with the patched firmware and the App Loader, both on the
 
 | App | What it is |
 |---|---|
+| [`reader`](apps/reader) | Offline text and Markdown, bookmarks, search and tasks. Transfer documents with FMC Reader for Android or the web |
 | [`storage`](apps/storage) | Writable capacity, installed apps, watch faces and system reservations |
 | [`vibration-lab`](apps/vibration-lab) | A test bench for the vibration motor. The template for new apps |
 | [`ui-gallery`](apps/ui-gallery) | The stock firmware's widgets as an app can use them |
@@ -25,6 +26,7 @@ An app runs on a watch with the patched firmware and the App Loader, both on the
 | [`prayer-times`](apps/prayer-times) | The five daily prayers computed on the watch from a location the phone gives: a countdown to the next, the Hijri date, a page next to the face and a widget card (needs FMC Companion) |
 | [`tech-news`](apps/tech-news) | The Hacker News front page: top headlines with points, comments and age, a page next to the face and a widget card (needs FMC Companion) |
 | [`word-guess`](apps/word-guess) | Guess the hidden five-letter word in six tries: a daily word, unlimited practice and statistics |
+| [`guitar-chords`](apps/guitar-chords) | Finger charts for 20 open and barre chords |
 
 ## Make your own app
 
