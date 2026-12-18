@@ -718,6 +718,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "workout"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+]
+
+[[package]]
 name = "wp2-core"
 version = "0.1.0"
 
