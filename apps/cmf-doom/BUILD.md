@@ -1,21 +1,23 @@
-# Building CMF Doom
+# CMF Doom
 
-Run from this folder on Windows x64 with Python 3.12, pyelftools 0.33, Zig 0.13.0 on PATH and MSVC Rust 1.100.1 with the thumbv7em-none-eabi target and llvm-tools component. Use a separate directory for dependencies.
+Run `make build APP=cmf-doom` and `make test APP=cmf-doom` from the repository root.
+The build uses uv, Python 3.12, Zig 0.13.0, pyelftools 0.33 and the SDK from make sdk.
+The desktop simulator lacks the direct display and memory services this app needs.
 
-| Subdirectory under DEPS | Checkout | Revision |
-| --- | --- | --- |
-| pure | [Daivuk/PureDOOM](https://github.com/Daivuk/PureDOOM) containing PureDOOM.h | 355cfbd16fac119718879239336ee2ea408886bd |
-| tinf | [jibsen/tinf](https://github.com/jibsen/tinf) | 57ffa1f1d5e3dde19011b2127bd26d01689b694b |
-| sdk | [fmctools/cmf-watch-sdk](https://github.com/fmctools/cmf-watch-sdk) | a4d574b7b13acdff39e9828db6898cd4eedb3dfa |
+The MIT integration checks the source ZIP against the SHA-256 in compile.py
+before extracting or running anything from it. To use a reviewed local copy
+set CMF_DOOM_SOURCE to its absolute path. The digest check still applies.
+Review the [source tree](https://github.com/DuGanTaDa/CMF-Arcade/tree/main/source/cmf-doom)
+and the ZIP before accepting a new digest.
 
-Replace DEPS with the dependency directory and choose a fresh output path outside the repository.
+The builder needs network access to the CMF Arcade data pack to derive
+metadata and timbres. It verifies the archive before reading its contents.
+The port compiles C and Rust, separates the runtime tables, and compresses
+the code to fit the watch. It emits ARM assembly with an entry point and
+relocations for the standard FMC linker and package steps.
 
-```powershell
-python -B build_app.py --deps DEPS --output "$env:TEMP/CMF Doom.wp2app"
-```
-
-The builder downloads the manifest and 40 archive banks from [CMF Arcade](https://dugantada.github.io/CMF-Arcade/). It checks each bank and the pinned SHA-256 of the complete archive before reading game content. It reconstructs the supported IWAD in memory to derive lookup tables and instrument parameters. Game data is still a build input. A local WAD is unnecessary.
-
-The builder adapts the external GPLv2 PureDOOM engine, compiles the C and Rust sources in a temporary directory using Cargo.toml, checks the generated table against the hosted format and packs the watch app. It emits only the watch package. This is a standalone build pending integration with FMC tooling.
-
-At first launch the browser transfers all 41 files, including the table, to the watch. See [setup instructions](store.md).
+The resulting app includes PureDOOM. The proposed distribution uses GPLv2
+for the combined app, with the original MIT and zlib notices preserved.
+The upstream license and earlier source header wording require clarification.
+Distribution needs maintainer approval and matching source access for each
+store build, including this integration and the exact SDK revision.

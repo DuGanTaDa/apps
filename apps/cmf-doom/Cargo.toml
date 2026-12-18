@@ -1,15 +1,13 @@
 [package]
 name = "cmf-doom"
-edition = "2021"
-version = "0.1.0"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
 publish = false
 
-[dependencies]
-cmf-wp2-app = { path = "local/sdk/sdk/cmf-wp2-app" }
+[target.'cfg(target_os = "none")'.dependencies]
+cmf-wp2-app.workspace = true
 
-[profile.release]
-opt-level = "z"
-panic = "abort"
-codegen-units = 1
-lto = true
-
+[[bin]]
+name = "cmf-doom"
+bench = false
