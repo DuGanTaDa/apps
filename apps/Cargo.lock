@@ -54,6 +54,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "before-i-go"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+ "companion-rpc",
+]
+
+[[package]]
 name = "blackjack"
 version = "0.1.0"
 dependencies = [
