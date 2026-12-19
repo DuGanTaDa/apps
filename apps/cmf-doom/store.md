@@ -9,4 +9,4 @@ Open CMF Doom on the watch and scan the setup QR code, or visit the [CMF Arcade 
 
 ## Source and licenses
 
-The watch app uses PureDOOM. [Download the port source](https://dugantada.github.io/CMF-Arcade/source/cmf-doom-r5.zip) and read the [notices](https://dugantada.github.io/CMF-Arcade/source/cmf-doom/NOTICE.txt) and [GPLv2](https://dugantada.github.io/CMF-Arcade/source/cmf-doom/COPYING.txt). The separate game data has its own terms.
+The watch app uses PureDOOM. [Download the port source](https://dugantada.github.io/CMF-Arcade/source/cmf-doom-r6.zip) and read the [notices](https://dugantada.github.io/CMF-Arcade/source/cmf-doom/NOTICE.txt) and [GPLv2](https://dugantada.github.io/CMF-Arcade/source/cmf-doom/COPYING.txt). The separate game data has its own terms.

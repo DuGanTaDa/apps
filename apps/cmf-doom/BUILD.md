@@ -21,3 +21,13 @@ for the combined app, with the original MIT and zlib notices preserved.
 The upstream license and earlier source header wording require clarification.
 Distribution needs maintainer approval and matching source access for each
 store build, including this integration and the exact SDK revision.
+
+## Revision 6 performance behavior
+
+During active levels the port checks every 450 ms whether it can extend
+the firmware's existing input timeout to 2000 ms. This uses private firmware
+addresses on the tested Watch Pro 2 firmware (JX402 V1.0.0.73). The helper
+checks instruction signatures, the input pointer, callback and pending timer
+state before rescheduling. A mismatch skips renewal. It cannot revive an
+expired boost. Menus, suspension and exit allow normal expiry. See
+`src/input_boost.c` in the pinned source for review.
