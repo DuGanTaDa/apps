@@ -40,6 +40,19 @@ y = 4, about 72 px wide, over every app: keep titles clear of the top ~30 px (`a
 
 The current SDK also provides `Api::touch_moves`, `TOUCH_MOVE`, `Api::status_bar` and `Api::swipe_back`; probe their return values on older loaders (see `docs/abi-1.4.md`). `accent::Accent::open` probes the optional face-accent service; keep an app palette fallback (see `docs/accent-color.md`). WP3 loaders now provide GPS, heart rate and phone media; `Class::Music` remains unsupported there. LVGL bitmap assets can opt into RGB565+alpha using `Batch::set_image_alpha`; use the standard bitmap generator (see `docs/bitmap-assets.md`). These SDK additions do not install a new loader or change firmware.
 
+**Both watches, one package.** Every app runs on the Watch Pro 2 and the Watch 3 Pro. A call the watch can't do
+answers `-95` (`cmf_wp2_app::E_UNSUPPORTED`) on loaders built from cmf-watch-sdk #65 on: on the Watch 3 Pro the music tile, audio,
+mic, files (`file_*`, `emoji_read`) and memory arenas; on the Watch Pro 2 the gyroscope. Treat any non-zero result
+as "not on this watch" and hide the feature; older loaders answer `-22` or `-19` for the same. Only an app that has
+nothing to show without one watch's calls declares it: `app_features!(flags, cmf_wp2_app::MODEL_WP2)` (or
+`MODEL_WP3`); the store, FMC Companion, `wp2apps install` and the loader then keep it off the other watch. Don't
+tag an app that merely loses a feature. SDK `docs/abi-1.4.md`, "Watch models".
+
+Motion: `Api::accelerometer(true)` on both watches, `Api::gyroscope(true)` on the Watch 3 Pro only, then `MOTION`
+events and `Api::motion()` (SDK `docs/abi-1.4.md`, "Motion"; the loader with motion, not yet in the simulator).
+Stub 15 lets the owner install an emoji pack for notifications; `emoji_read` reads that pack when one is installed
+(SDK `docs/emoji.md`).
+
 ## What an app can be
 
 One package can offer several of these; ask which the owner wants before building.
@@ -163,6 +176,7 @@ again when the spec changes). `make test` runs it. Worked examples: `apps/calend
 | `calendar.events` | `0x10` | `calendar` | both | events for 1-7 days from today: day, start, duration, flags, RGB565 colour, title |
 | `reminders` | `0x11` | `reminders` | iOS | open reminders (≤ 20): id, due day and minute, flags, list colour, title |
 | `reminders.complete` | `0x12` | `reminders` | iOS | marks one done |
+| `reminders.lists` | `0x13` | `reminders` | iOS | the lists (≤ 20): id, open count, flags, colour, name; `reminders` takes a list id to answer for one. An older companion answers `BAD_REQUEST` |
 | `location` | `0x20` | `location` | both | lat/lon in 0.1°, fix age, locality name |
 | `weather` | `0x30` | `weather` | both | now, the next hours (up to 24: temperature, code, precipitation chance, night) and up to 7 days. Hours need a companion of 2026-11-20 or later: an older one answers `BAD_REQUEST` (Android) or without the hourly record (iOS), so ask again with `hours` 0 and show no hours |
 | `http.get` | `0x40` | `http:<host>` | both | status, length, body (≤ 2048 B) of an `https://` GET |

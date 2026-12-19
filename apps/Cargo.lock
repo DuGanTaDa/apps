@@ -54,6 +54,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "before-i-go"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+ "companion-rpc",
+]
+
+[[package]]
 name = "blackjack"
 version = "0.1.0"
 dependencies = [
@@ -135,6 +144,14 @@ name = "cmf-doom"
 version = "0.1.0"
 dependencies = [
  "cmf-wp2-app 0.1.0",
+]
+
+[[package]]
+name = "cmf-gbc"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
 ]
 
 [[package]]
@@ -238,6 +255,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "did-i-already"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+ "companion-rpc",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -336,6 +362,16 @@ name = "ha-remote"
 version = "0.1.0"
 dependencies = [
  "cmf-wp2-app 0.1.0",
+ "companion-rpc",
+ "wp2-core",
+]
+
+[[package]]
+name = "handwash"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
  "wp2-core",
 ]
 
@@ -377,6 +413,14 @@ dependencies = [
 
 [[package]]
 name = "lake-cast"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+]
+
+[[package]]
+name = "level"
 version = "0.1.0"
 dependencies = [
  "cmf-wp2-app 0.1.0",
@@ -503,6 +547,14 @@ dependencies = [
  "cmf-wp2-app 0.1.0",
  "companion-rpc",
  "wp2-core",
+]
+
+[[package]]
+name = "reps"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
 ]
 
 [[package]]
@@ -678,6 +730,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wallet"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+ "companion-rpc",
+]
+
+[[package]]
 name = "watch-keyboard"
 version = "0.1.0"
 source = "git+https://github.com/lavafrai/fmc-reader.git?tag=v1.0.0#befb703cc3c9069cdc9625ab4248b45239086360"
@@ -718,6 +779,14 @@ dependencies = [
 
 [[package]]
 name = "word-guess"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+]
+
+[[package]]
+name = "workout"
 version = "0.1.0"
 dependencies = [
  "cmf-wp2-app 0.1.0",
