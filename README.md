@@ -31,6 +31,8 @@ An app runs on a watch with the patched firmware and the App Loader, both on the
 | [`reps`](apps/reps) | Counts squats, curls, push-ups and jumping jacks from the motion sensor, buzzes on each rep and keeps count of sets |
 | [`handwash`](apps/handwash) | A 20-second hand-washing timer: it starts when the watch feels you scrub, holds when you stop, buzzes at the end and counts the day's washes |
 | [`before-i-go`](apps/before-i-go) | A checklist for the door, keys, wallet, phone, that starts over once it is done; a built-in list until FMC Companion can edit it |
+| [`did-i-already`](apps/did-i-already) | Took meds, fed the cat, locked the door: one tap marks it done today with the time; a built-in list until FMC Companion can edit it |
+| [`workout`](apps/workout) | Heart rate with its zone color, elapsed time, and on outdoor runs distance and pace from the watch's GPS; a buzz on each zone change and a summary at the end |
 
 ## Make your own app
 
