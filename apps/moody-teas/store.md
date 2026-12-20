@@ -26,13 +26,18 @@ on the app's page until it's done. A steep you leave keeps its time and is still
 On firmware with widget cards and app pages, a long press on Moody Teas in the app list offers "Add widget" and
 "Add page".
 
-The widget card shows your leaves, how many are left to a free drink, and a drink that is ready. The phone keeps it
-current while the watch app is closed. The page is your member card one swipe from the watch face, and while a tea
-steeps it shows the timer.
+The widget is your member card left of the watch face. On a Watch 3 Pro whose firmware has the full-size app widget
+(stub 24) it is the whole round card: sage or gold, your name, your tier, the code to scan, your leaves and how many
+are left to a free drink. The watch draws it from the card it saved, so the code is there without opening the app.
+On other firmware the widget is a row of three: your leaves, how many are left, and a drink that is ready. The phone
+keeps either one current while the watch app is closed.
+
+The page is the same member card as a screen of the app, and while a tea steeps it shows the timer. The watch holds
+one page at a time, across all apps.
 
 ## Requirements
 
 The [patched firmware](/firmware), an [App Loader](/firmware) that draws the watch's own lists and pictures (ABI 1.2
 with bitmap assets), and the Moody Teas app on an iPhone. The leaves to a free
 drink, your tier, the gold card and updates while the watch app is closed need an update of the iPhone app that is
-not out yet.
+not out yet. The round card needs firmware stub 24 and its App Loader, which are not released yet.

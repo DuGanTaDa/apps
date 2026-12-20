@@ -26,7 +26,7 @@ mod device {
     use crate::kept::{BLOB, Kept};
     use crate::steep::{self, Phase, Steep};
     use crate::tea::{BLENDS, MOODS, Mood};
-    use crate::tile::{TITLE, Tile};
+    use crate::tile::{self, Kind, TITLE, Tile};
     use crate::qr;
     use crate::screen::{self, CLICKED, CODE_PIXELS, Screen, Timer};
     use cmf_wp2_app::lv::{Batch, Lv, LvError};
@@ -36,7 +36,10 @@ mod device {
     cmf_wp2_app::entry!(main);
     cmf_wp2_app::app_icon!();
     cmf_wp2_app::bitmaps!();
-    cmf_wp2_app::app_features!(WIDGET | PAGE);
+    /// The widget is a card of its own, the full size, on a watch that has one (the SDK's `WIDGET_FULL`, newer than
+    /// the SDK this repository pins).
+    const WIDGET_FULL: u8 = 4;
+    cmf_wp2_app::app_features!(WIDGET | PAGE | WIDGET_FULL);
 
     /// Time to find the scanner at the register, or to pick a tea.
     const AWAKE_MS: u32 = 30_000;
@@ -74,6 +77,8 @@ mod device {
         awake: bool,
         /// The phase of the going steep that was last drawn and buzzed.
         said: Option<Phase>,
+        /// The watch was asked this run whether it draws the member card left of the face.
+        asked: bool,
         /// The seconds left that the timer last drew.
         shown: u32,
         alerts: u8,
@@ -163,7 +168,22 @@ mod device {
         /// Writes the card left of the face when what it says has changed.
         fn tile(&mut self) {
             let tile = Tile::new(self.kept.card.as_ref());
-            if tile.mark() == self.kept.tile {
+            let card = tile::code(self.kept.card.as_ref());
+            let best = if card.is_some() { Kind::Code } else { Kind::Text };
+            if tile.mark(best) == self.kept.tile {
+                return;
+            }
+            // the same card, written before as this watch could draw it: a newer stub is asked once a run
+            let same = [Kind::Columns, Kind::Text].iter().any(|&kind| tile.mark(kind) == self.kept.tile);
+            if same && self.asked {
+                return;
+            }
+            self.asked = true;
+            if card.is_some_and(|record| self.api.widget_v2(&record) == 0) {
+                self.kept.tile = tile.mark(Kind::Code);
+                return self.save();
+            }
+            if same {
                 return;
             }
             let mut columns = [Column { caption: "", icon: None, value: "" }; 3];
@@ -173,10 +193,13 @@ mod device {
                 count += 1;
             }
             // no column, or a watch that draws text cards only; one without cards answers the same and is left alone
-            if count == 0 || self.api.widget_columns(&columns[..count]) != 0 {
+            let kind = if count > 0 && self.api.widget_columns(&columns[..count]) == 0 {
+                Kind::Columns
+            } else {
                 self.api.widget(TITLE, tile.text.as_str());
-            }
-            self.kept.tile = tile.mark();
+                Kind::Text
+            };
+            self.kept.tile = tile.mark(kind);
             self.save();
         }
 
@@ -294,7 +317,7 @@ mod device {
         if stock::theme(&mut batch).and_then(|()| batch.submit(&lv)).is_err() {
             return 2;
         }
-        let mut app = App { api, lv, batch, kept, built: None, screen: At::Home, motor: Motor::new(api), drawn: 0, awake: false, said: None, shown: 0, alerts: 0, alerted: 0 };
+        let mut app = App { api, lv, batch, kept, built: None, screen: At::Home, motor: Motor::new(api), drawn: 0, awake: false, said: None, asked: false, shown: 0, alerts: 0, alerted: 0 };
         // a steep that finished while the app was away is shown, not buzzed again
         app.said = app.kept.steep.map(|steep| steep.phase(app.clock()));
         app.alerts = ALERTS;
