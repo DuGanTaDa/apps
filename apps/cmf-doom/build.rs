@@ -2,6 +2,9 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=compile.py");
+    println!("cargo:rerun-if-changed=icon.svg");
+    println!("cargo:rerun-if-changed=icon.png");
+    println!("cargo:rerun-if-env-changed=WP2_ICON");
     println!("cargo:rerun-if-env-changed=CMF_DOOM_SOURCE");
     if env::var("TARGET").unwrap() != "thumbv7em-none-eabi" {
         return;

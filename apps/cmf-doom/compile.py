@@ -27,6 +27,9 @@ def compile_port(out):
         with ZipFile(BytesIO(data)) as archive:
             archive.extractall(temp)
         builder = Path(temp) / "cmf-doom/build_app.py"
+        # The port needs the 96px PNG that FMC renders beside the .wp2icon file.
+        if icon := os.environ.get("WP2_ICON"):
+            (builder.parent / "icon.png").write_bytes(Path(icon).with_suffix(".png").read_bytes())
         subprocess.run([sys.executable, "-B", builder, "--sdk", SDK,
                         "--assembly", out / "doom.s"], check=True)
 
