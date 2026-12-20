@@ -54,6 +54,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "backtrack"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+]
+
+[[package]]
 name = "before-i-go"
 version = "0.1.0"
 dependencies = [
@@ -137,6 +145,13 @@ dependencies = [
  "cipher",
  "dbl",
  "digest 0.10.7",
+]
+
+[[package]]
+name = "cmf-doom"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
 ]
 
 [[package]]
