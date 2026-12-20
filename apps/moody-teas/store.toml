@@ -3,4 +3,4 @@ name = "Moody Teas"
 summary = "Your Moody Teas member code to scan at the register, your leaves, and a steep timer for every tea"
 version = "0.2.0"
 author = "rolontloss"
-screenshots = ["shots/card.png", "shots/home.png", "shots/teas.png", "shots/timer.png", "shots/widget.png"]
+screenshots = ["shots/card.png", "shots/gold.png", "shots/home.png", "shots/teas.png", "shots/timer.png", "shots/widget.png"]

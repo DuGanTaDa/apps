@@ -7,8 +7,9 @@ Sign in to the Moody Teas app on your iPhone, open this one on the watch, and ta
 member code on the phone. After that the card works without the phone, with the last leaf count it saw. Signing out on
 the phone takes the card off the watch.
 
-Once the phone has told the watch how many leaves a free drink takes, the ring around the code fills as you get closer
-to the next one.
+The card is sage, or gold if you hold a gold card. It shows your first name (your title on a gold card), your tier,
+the code to scan and your leaves. Once the phone has told the watch how many leaves a free drink takes, the ring
+around the card fills as you get closer to the next one.
 
 ## Steep timer
 
@@ -33,4 +34,5 @@ steeps it shows the timer.
 
 The [patched firmware](/firmware), an [App Loader](/firmware) that draws the watch's own lists and pictures (ABI 1.2
 with bitmap assets), and the Moody Teas app on an iPhone. The leaves to a free
-drink, and updates while the watch app is closed, need an update of the iPhone app that is not out yet.
+drink, your tier, the gold card and updates while the watch app is closed need an update of the iPhone app that is
+not out yet.

@@ -5,25 +5,28 @@
 //! | From | Message | |
 //! |---|---|---|
 //! | watch | `?` `has_card:u8` | the app opened, or the card left |
-//! | phone | `D` `code[15]` `leaves:u32` `goal:u32` `name` | the card of whoever is signed in |
+//! | phone | `E` `code[15]` `leaves:u32` `goal:u32` `gold:u8` `status_len:u8` `status` `name` | the card of whoever is signed in |
+//! | phone | `D` `code[15]` `leaves:u32` `goal:u32` `name` | the same without the status, for a watch app that does not know `E` |
 //! | phone | `C` `code[15]` `leaves:u32` `name` | the same from a phone app that does not send the goal yet |
 //! | phone | `X` `code[15]` | they signed out |
 //! | watch | `K` | this card is here |
 //! | watch | `N` | another card is here; it has to leave first |
 //!
 //! Numbers are little-endian; `leaves` is all ones when the phone doesn't know it. `goal` is how many leaves one free
-//! drink takes, 0 when the phone doesn't know it. `name` is the rest, UTF-8.
+//! drink takes, 0 when the phone doesn't know it. `gold` is 1 for a gold card. `status` is the member's tier in the
+//! rewards program, at most 24 bytes. `name` is the rest, UTF-8: the first name, or the title a gold member picked.
 //!
-//! The phone also leaves its last `D` or `X` on the watch as the app's start message (the stub's `PUSH`), so the card
+//! The phone also leaves its last `E` or `X` on the watch as the app's start message (the stub's `PUSH`), so the card
 //! is current when the app opens without the phone near.
 
 const PREFIX: &[u8] = b"042";
 pub const CODE: usize = 15;
 const LETTERS: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const NAME: usize = 48;
+const STATUS: usize = 24;
 
 /// The longest a card is when it is written out.
-pub const WRITTEN: usize = CODE + 8 + NAME;
+pub const WRITTEN: usize = CODE + 8 + 2 + STATUS + NAME;
 const UNKNOWN: u32 = u32::MAX;
 pub const MOST: u32 = 9_999_999;
 
@@ -58,6 +61,10 @@ pub struct Card {
     /// How many leaves one free drink takes.
     pub goal: Option<u32>,
     pub name: Name,
+    /// A gold card: the card is drawn in gold.
+    pub gold: bool,
+    /// The member's tier in the rewards program; empty when the phone has not said.
+    pub status: Name,
 }
 
 impl Card {
@@ -70,7 +77,7 @@ impl Card {
         if !good || (leaves > MOST && leaves != UNKNOWN) {
             return None;
         }
-        Some(Card { code: *code, leaves: (leaves != UNKNOWN).then_some(leaves), goal: None, name: Name::new(name)? })
+        Some(Card { code: *code, leaves: (leaves != UNKNOWN).then_some(leaves), goal: None, name: Name::new(name)?, gold: false, status: Name::new(b"")? })
     }
 
     /// `code[15]` `leaves:u32` `goal:u32` `name`.
@@ -84,13 +91,34 @@ impl Card {
         (goal <= MOST).then_some(card)
     }
 
-    /// The bytes `read` takes; gives the part of `out` it filled.
+    /// `code[15]` `leaves:u32` `goal:u32` `gold:u8` `status_len:u8` `status` `name`.
+    pub fn read_with_status(bytes: &[u8]) -> Option<Card> {
+        let (head, rest) = bytes.split_at_checked(CODE + 8)?;
+        let (&[gold, length], rest) = rest.split_first_chunk::<2>()?;
+        let (status, name) = rest.split_at_checked(usize::from(length))?;
+        if gold > 1 || status.len() > STATUS {
+            return None;
+        }
+        let mut card = Card::read(head)?;
+        card.name = Name::new(name)?;
+        card.gold = gold == 1;
+        card.status = Name::new(status)?;
+        Some(card)
+    }
+
+    /// The bytes `read_with_status` takes; gives the part of `out` it filled.
     pub fn write<'a>(&self, out: &'a mut [u8; WRITTEN]) -> &'a [u8] {
         out[..CODE].copy_from_slice(&self.code);
         out[CODE..CODE + 4].copy_from_slice(&self.leaves.unwrap_or(UNKNOWN).to_le_bytes());
         out[CODE + 4..CODE + 8].copy_from_slice(&self.goal.unwrap_or(0).to_le_bytes());
-        out[CODE + 8..].copy_from_slice(&self.name.buf);
-        &out[..CODE + 8 + self.name.len]
+        let status = self.status.as_str().as_bytes();
+        let name = self.name.as_str().as_bytes();
+        out[CODE + 8] = u8::from(self.gold);
+        out[CODE + 9] = status.len() as u8;
+        let at = CODE + 10;
+        out[at..at + status.len()].copy_from_slice(status);
+        out[at + status.len()..at + status.len() + name.len()].copy_from_slice(name);
+        &out[..at + status.len() + name.len()]
     }
 
     /// Leaves still to earn for the next free drink.
@@ -117,14 +145,22 @@ pub fn hello(card: Option<&Card>) -> &'static [u8] {
 pub fn take(card: &mut Option<Card>, m: &[u8]) -> Option<&'static [u8]> {
     let (kind, body) = m.strip_prefix(b"MT1")?.split_first()?;
     match kind {
-        b'C' | b'D' => {
-            let mut sent = if *kind == b'D' { Card::read(body)? } else { Card::read_without_goal(body)? };
+        b'C' | b'D' | b'E' => {
+            let mut sent = match kind {
+                b'E' => Card::read_with_status(body)?,
+                b'D' => Card::read(body)?,
+                _ => Card::read_without_goal(body)?,
+            };
             if let Some(here) = card {
                 if here.code != sent.code {
                     return Some(OTHER);
                 }
                 sent.leaves = sent.leaves.or(here.leaves);
                 sent.goal = sent.goal.or(here.goal);
+                // a phone app that does not send the status keeps the last one
+                if *kind != b'E' {
+                    (sent.gold, sent.status) = (here.gold, here.status);
+                }
             }
             *card = Some(sent);
             Some(HERE)
@@ -161,7 +197,34 @@ pub mod tests {
     }
 
     pub fn test(leaves: Option<u32>, goal: Option<u32>, name: &str) -> Card {
-        Card { code: *TEST, leaves, goal, name: Name::new(name.as_bytes()).unwrap() }
+        Card { code: *TEST, leaves, goal, name: Name::new(name.as_bytes()).unwrap(), gold: false, status: Name::new(b"").unwrap() }
+    }
+
+    /// A member with a tier, and a gold card or not.
+    pub fn member(leaves: u32, goal: u32, name: &str, status: &str, gold: bool) -> Card {
+        Card { gold, status: Name::new(status.as_bytes()).unwrap(), ..test(Some(leaves), Some(goal), name) }
+    }
+
+    fn with_status(card: &Card) -> Vec<u8> {
+        [b"MT1E", card.write(&mut [0; WRITTEN])].concat()
+    }
+
+    #[test]
+    fn the_status_and_the_gold_card_come_with_the_newest_message_and_stay() {
+        let mut card = None;
+        let princess = member(245, 100, "Tea Princess", "Legend", true);
+        assert_eq!(take(&mut card, &with_status(&princess)), Some(HERE));
+        assert_eq!(card, Some(princess));
+        assert_eq!(take(&mut card, &with_goal(TEST, 250, 100, "Jordan")), Some(HERE));
+        assert_eq!(card, Some(member(250, 100, "Jordan", "Legend", true)), "an older phone app keeps the status");
+        let plain = member(250, 100, "Jordan", "Expert", false);
+        assert_eq!(take(&mut card, &with_status(&plain)), Some(HERE));
+        assert_eq!(card, Some(plain));
+        let long = [&with_status(&member(1, 100, "", "", false))[..CODE + 4 + 8], &[0, 25], &[b'a'; 25][..]].concat();
+        let odd = [&with_status(&member(1, 100, "", "", false))[..CODE + 4 + 8], &[2, 0]].concat();
+        for bad in [long, odd, with_status(&plain)[..CODE + 4 + 9].to_vec()] {
+            assert_eq!(take(&mut None, &bad), None, "{bad:?}");
+        }
     }
 
     #[test]
@@ -229,8 +292,8 @@ pub mod tests {
     #[test]
     fn written_and_read() {
         let mut out = [0; WRITTEN];
-        for card in [test(None, None, ""), test(Some(12), Some(100), &"a".repeat(NAME))] {
-            assert_eq!(Card::read(card.write(&mut out)), Some(card));
+        for card in [test(None, None, ""), test(Some(12), Some(100), &"a".repeat(NAME)), member(245, 100, &"a".repeat(NAME), &"b".repeat(STATUS), true)] {
+            assert_eq!(Card::read_with_status(card.write(&mut out)), Some(card));
         }
     }
 }

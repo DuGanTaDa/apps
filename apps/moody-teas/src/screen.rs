@@ -5,8 +5,9 @@
 //! One screen at a time: [`Screen::show`] deletes the one before in the batch that starts the next. A batch holds
 //! 2 KiB, so a list is sent a row at a time through `send`.
 //!
-//! The only colours that are not the stock ones are fills: a mood's own colour in its row's circle, on its ring and
-//! its button, and the sage of the brand on the member row and the card's ring.
+//! The only colours that are not the stock ones are the brand's: a mood's own colour in its row's circle, on its ring
+//! and its button, and the member card itself, which is sage, or gold for a gold card, with dark type as on the
+//! phone's card.
 
 use crate::card::Card;
 use crate::line::Line;
@@ -29,15 +30,29 @@ pub const CLICKED: i16 = 7;
 const CENTERED: i32 = 2; // LV_TEXT_ALIGN_CENTER
 
 const SAGE: Rgb = Rgb(125, 152, 142);
+/// The type on the sage card.
+const SAGE_INK: Rgb = Rgb(33, 36, 35);
+/// The gold card of the phone app and the Wallet pass, and its type.
+const GOLD: Rgb = Rgb(189, 168, 122);
+const GOLD_INK: Rgb = Rgb(42, 41, 39);
 /// The dark track of a ring.
 const TRACK: i32 = 0x2124;
 
-/// A dark module of the code is this many pixels wide, as on the card of the first version.
-const MODULE: usize = 8;
+/// A dark module of the code is this many pixels wide: 0.47 mm on this screen. The card of the first version had 8.
+const MODULE: usize = 6;
 /// The picture of the code, without its white margin: the paper behind it is the margin.
 pub const CODE_SIDE: usize = qr::SIDE * MODULE;
 pub const CODE_PIXELS: usize = CODE_SIDE * CODE_SIDE;
 const PAPER: i32 = (qr::SIDE as i32 + 4) * MODULE as i32;
+
+/// The member card from the top: the mark, the name, the tier, the code on its paper, the leaves, what is left.
+pub const MARK_SIDE: i32 = 56;
+const MARK_Y: i16 = 22;
+const NAME_Y: i16 = 82;
+const STATUS_Y: i16 = 120;
+const PAPER_Y: i16 = 156;
+const LEAVES_Y: i16 = 322;
+const TO_GO_Y: i16 = 362;
 
 const RING: i32 = 240;
 const BUTTON_W: i32 = 190;
@@ -107,15 +122,15 @@ fn line(b: &mut Batch, parent: Obj, at: (Align, i16), wide: i32, font: u8, color
     Ok(label)
 }
 
-/// A ring that shows and takes no touch: `color` over the dark track, from the top.
-fn ring(b: &mut Batch, parent: Obj, side: i32, width: i32, color: Rgb, value: i32) -> Result<Obj, LvError> {
+/// A ring that shows and takes no touch: `color` over `track`, from the top.
+fn ring(b: &mut Batch, parent: Obj, side: i32, width: i32, color: Rgb, track: i32, value: i32) -> Result<Obj, LvError> {
     let ring = b.create(Class::Arc, parent)?;
     b.size(ring, side, side)?;
     b.align(ring, Align::Center, 0, 0)?;
     b.flags(ring, &[], &[Flag::Clickable])?;
     b.angles(ring, 0, 360, 270)?;
     stock::arc(b, ring, width)?;
-    b.style(ring, Prop::ArcColor, 0, TRACK)?;
+    b.style(ring, Prop::ArcColor, 0, track)?;
     b.style(ring, Prop::ArcColor, stock::INDICATOR, fill(color))?;
     b.value(ring, value.clamp(0, 100), false)?;
     Ok(ring)
@@ -215,24 +230,39 @@ impl Screen {
         Ok(Screen { root: page, shown: Shown::Blends(rows, count) })
     }
 
-    /// The member card: the name, the code to scan, the leaves, and a ring that fills toward the next free drink
-    /// once the phone has said how many leaves one takes. `pixels` holds the code's picture (see [`code`]).
-    pub fn card(b: &mut Batch, before: Option<Screen>, card: &Card, pixels: Option<&'static [u16]>) -> Result<Screen, LvError> {
+    /// The member card, in the brand's sage or in gold for a gold card: the mark, the name (a gold member's picked
+    /// title), the tier, the code to scan as small as it stays easy to read, the leaves, and a ring that fills
+    /// toward the next free drink once the phone has said how many leaves one takes. `pixels` holds the code's
+    /// picture (see [`code`]), `mark` the brand's mark with its side.
+    pub fn card(b: &mut Batch, before: Option<Screen>, card: &Card, pixels: Option<&'static [u16]>, mark: Option<(&'static [u16], u16)>) -> Result<Screen, LvError> {
         Screen::leave(b, before)?;
         let page = plain(b)?;
+        let (paint, ink) = if card.gold { (GOLD, GOLD_INK) } else { (SAGE, SAGE_INK) };
+        b.style(page, Prop::BgColor, 0, fill(paint))?;
+        b.style(page, Prop::BgOpa, 0, 255)?;
         let way = match (card.leaves_to_go(), card.goal) {
             (Some(to_go), Some(goal)) if goal > 0 => (u64::from(goal - to_go.min(goal)) * 100 / u64::from(goal)) as i32,
-            _ => 100,
+            _ => 0,
         };
-        ring(b, page, stock::SCREEN - 8, 8, SAGE, way)?;
+        ring(b, page, stock::SCREEN - 8, 8, ink, fill(paint.scale(800)), way)?;
+        if let Some((pixels, side)) = mark {
+            let picture = b.image(page)?;
+            b.set_image(picture, pixels, side, side)?;
+            b.align(picture, Align::TopMid, 0, MARK_Y)?;
+        }
         let name = card.name.as_str();
-        line(b, page, (Align::TopMid, 50), 260, stock::FONT, stock::WHITE, if name.is_empty() { "Moody Teas" } else { name })?;
+        line(b, page, (Align::TopMid, NAME_Y), 270, stock::FONT, fill(ink), if name.is_empty() { "Moody Teas" } else { name })?;
+        let status = card.status.as_str();
+        if !status.is_empty() {
+            line(b, page, (Align::TopMid, STATUS_Y), 300, FONT_SMALL, fill(ink), status)?;
+        }
         let paper = b.create(Class::Obj, page)?;
         b.size(paper, PAPER, PAPER)?;
-        b.align(paper, Align::Center, 0, 0)?;
-        for p in [Prop::PadTop, Prop::PadBottom, Prop::PadLeft, Prop::PadRight, Prop::BorderWidth, Prop::Radius] {
+        b.align(paper, Align::TopMid, 0, PAPER_Y)?;
+        for p in [Prop::PadTop, Prop::PadBottom, Prop::PadLeft, Prop::PadRight, Prop::BorderWidth] {
             b.style(paper, p, 0, 0)?;
         }
+        b.style(paper, Prop::Radius, 0, 14)?;
         b.style(paper, Prop::BgColor, 0, stock::WHITE)?;
         b.style(paper, Prop::BgOpa, 0, 255)?;
         b.flags(paper, &[], &[Flag::Scrollable, Flag::Clickable])?;
@@ -243,10 +273,10 @@ impl Screen {
         }
         if let Some(n) = card.leaves {
             let leaves = Line::new().number(n).text(if n == 1 { " leaf" } else { " leaves" });
-            line(b, page, (Align::TopMid, 340), 260, stock::FONT, stock::WHITE, leaves.as_str())?;
+            line(b, page, (Align::TopMid, LEAVES_Y), 270, stock::FONT, fill(ink), leaves.as_str())?;
         }
         if let Some(to_go) = card.leaves_to_go() {
-            line(b, page, (Align::TopMid, 384), 230, FONT_SMALL, stock::GREY, Line::new().number(to_go).text(" to a free drink").as_str())?;
+            line(b, page, (Align::TopMid, TO_GO_Y), 230, FONT_SMALL, fill(ink), Line::new().number(to_go).text(" to a free drink").as_str())?;
         }
         Ok(Screen { root: page, shown: Shown::Card })
     }
@@ -273,7 +303,7 @@ impl Screen {
         };
         line(b, page, (Align::TopMid, 44), 250, FONT_SMALL, stock::WHITE, blend.name)?;
         line(b, page, (Align::TopMid, 76), 300, FONT_SMALL, stock::GREY, water(blend).as_str())?;
-        let ring = ring(b, page, RING, 12, color, gone(blend, timer))?;
+        let ring = ring(b, page, RING, 12, color, TRACK, gone(blend, timer))?;
         b.align(ring, Align::Center, 0, 6)?;
         let clock = b.create(Class::Label, ring)?;
         b.align(clock, Align::Center, 0, -12)?;
@@ -287,7 +317,7 @@ impl Screen {
         b.style(button, Prop::Radius, 0, BUTTON_H / 2)?;
         b.style(button, Prop::BgColor, 0, fill(color))?;
         b.style(button, Prop::BgOpa, 0, 255)?;
-        b.style(button, Prop::BgColor, stock::PRESSED, fill(color.scale(180)))?;
+        b.style(button, Prop::BgColor, stock::PRESSED, fill(color.scale(820)))?;
         b.style(button, Prop::BorderWidth, 0, 0)?;
         b.flags(button, &[Flag::Clickable], &[Flag::Scrollable])?;
         b.events(button, &[Ev::Clicked])?;
@@ -389,7 +419,11 @@ mod tests {
                 send(&mut b).unwrap();
                 shown = Some(steep);
             }
-            let card = Screen::card(&mut b, shown.take(), &jordan, Some(&PIXELS)).unwrap();
+            static MARK: [u16; (MARK_SIDE * MARK_SIDE) as usize] = [0; (MARK_SIDE * MARK_SIDE) as usize];
+            let gold = crate::card::tests::member(245, 100, "Tea Princess", "Legend", round == 1);
+            let card = Screen::card(&mut b, shown.take(), &gold, Some(&PIXELS), Some((&MARK, MARK_SIDE as u16))).unwrap();
+            send(&mut b).unwrap();
+            let card = Screen::card(&mut b, Some(card), &jordan, None, None).unwrap();
             send(&mut b).unwrap();
             let nobody = Screen::nobody(&mut b, Some(card)).unwrap();
             send(&mut b).unwrap();
@@ -435,9 +469,13 @@ mod tests {
             ((233 * 233 - far * far).max(0) as f64).sqrt() as i32 - 6
         }
         assert!(250 / 2 <= half(44, 74) && 300 / 2 <= half(76, 106), "the timer's tea and water");
-        assert!(260 / 2 <= half(50, 90) && 260 / 2 <= half(340, 380) && 230 / 2 <= half(384, 414), "the card's lines");
+        let line = |y: i16, high: i32| half(i32::from(y), i32::from(y) + high);
+        assert!(MARK_SIDE / 2 <= line(MARK_Y, MARK_SIDE) && 270 / 2 <= line(NAME_Y, 40) && 300 / 2 <= line(STATUS_Y, 30), "the card's top");
+        assert!(270 / 2 <= line(LEAVES_Y, 40) && 230 / 2 <= line(TO_GO_Y, 30), "the card's leaves");
+        let paper = i32::from(PAPER_Y);
+        assert!(i32::from(STATUS_Y) + 30 <= paper && paper + PAPER <= i32::from(LEAVES_Y), "the code between the tier and the leaves");
+        assert!(i32::from(MARK_Y) + MARK_SIDE <= i32::from(NAME_Y) + 4 && i32::from(LEAVES_Y) + 40 <= i32::from(TO_GO_Y) + 2, "nothing over another");
         assert!(BUTTON_W / 2 <= half(466 - 30 - BUTTON_H, 466 - 30), "the button");
         assert!(233 + 6 + RING / 2 < 466 - 30 - BUTTON_H, "the button under the ring");
-        assert!(233 + PAPER / 2 <= 340 && 233 - PAPER / 2 >= 90, "the code between the name and the leaves");
     }
 }

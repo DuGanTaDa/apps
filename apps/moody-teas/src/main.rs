@@ -35,6 +35,7 @@ mod device {
 
     cmf_wp2_app::entry!(main);
     cmf_wp2_app::app_icon!();
+    cmf_wp2_app::bitmaps!();
     cmf_wp2_app::app_features!(WIDGET | PAGE);
 
     /// Time to find the scanner at the register, or to pick a tea.
@@ -122,7 +123,7 @@ mod device {
                             screen::code(&grid, pixels);
                             &pixels[..]
                         });
-                        Screen::card(b, before, card, pixels)
+                        Screen::card(b, before, card, pixels, Some((bitmaps::MARK.px, bitmaps::MARK.w)))
                     }
                 },
                 At::Blends(mood) => Screen::blends(b, before, mood, send),
