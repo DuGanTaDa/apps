@@ -42,8 +42,9 @@ impl Model {
         Model { spot: None, waiting: false, asking: false }
     }
 
-    /// A tap; `on_button` when it landed on the Park here button. `fix` is the position now, `gps` whether the
-    /// watch has a GPS this app can use.
+    /// A tap; `on_button` when it landed on the Park here button. `fix` is the position now (not an earlier one:
+    /// `None` once the fix is lost or too old, and the spot then waits for a fresh one), `gps` whether the watch
+    /// has a GPS this app can use.
     pub fn tap(&mut self, on_button: bool, date: Date, minute: u16, fix: Option<Pos>, gps: bool) -> Tap {
         if self.spot.is_some() && !self.asking {
             if on_button {
@@ -145,6 +146,7 @@ pub fn level_name(level: i8, out: &mut crate::clock::Line<16>) {
 mod tests {
     use super::*;
     use crate::clock::Line;
+    use crate::nav::{FIX_MAX_AGE_MS, LastFix};
 
     const DAY: Date = Date { year: 2026, month: 12, day: 18 };
     // a made-up place
@@ -231,5 +233,60 @@ mod tests {
         none.load(&bad);
         none.load(&out[..n - 1]);
         assert_eq!(none.spot, None);
+    }
+
+    // somewhere else: where the GPS last worked, outside the garage
+    const OUTSIDE: Pos = Pos { lat_e7: 100_010_000, lon_e7: 200_000_000 };
+
+    #[test]
+    fn a_lost_fix_is_not_saved_as_the_spot() {
+        let mut gps = LastFix::default();
+        let mut m = Model::new();
+        // a position on the street, then driving into the garage: a reading without a fix
+        assert_eq!(gps.reading(1, OUTSIDE, 1000), Some(OUTSIDE));
+        assert_eq!(gps.reading(0, Pos { lat_e7: 0, lon_e7: 0 }, 2000), None);
+        assert_eq!(m.tap(true, DAY, 600, gps.current(2500), true), Tap::Parked);
+        // the time is saved and the level can be, the position waits
+        let s = m.spot.unwrap();
+        assert_eq!((s.date, s.minute, s.pos), (DAY, 600, None));
+        assert!(m.waiting);
+        // three steps down from no level: G, B1, B2
+        assert!(m.turn(-3));
+        assert_eq!(m.spot.unwrap().level, Some(-2));
+        let mut out = [0u8; BLOB_LEN];
+        let n = m.save(&mut out);
+        let mut back = Model::new();
+        back.load(&out[..n]);
+        assert_eq!(back.spot, Some(Spot { date: DAY, minute: 600, pos: None, level: Some(-2) }));
+        // the next fix fills the position in
+        let at = gps.reading(1, HERE, 60_000).unwrap();
+        assert!(m.fix(at));
+        assert_eq!(m.spot.unwrap(), Spot { date: DAY, minute: 600, pos: Some(HERE), level: Some(-2) });
+        assert!(!m.waiting);
+    }
+
+    #[test]
+    fn a_fix_that_stopped_updating_is_not_saved_as_the_spot() {
+        let mut gps = LastFix::default();
+        let mut m = Model::new();
+        // the readings stop without one that says the fix is lost
+        gps.reading(1, OUTSIDE, 1000);
+        let now = 1000 + FIX_MAX_AGE_MS;
+        assert_eq!(gps.current(now), None);
+        assert_eq!(m.tap(true, DAY, 600, gps.current(now), true), Tap::Parked);
+        assert_eq!(m.spot.unwrap().pos, None);
+        assert_eq!(m.spot.unwrap().minute, 600);
+        assert!(m.waiting);
+        assert!(m.turn(3));
+        // a fresh one fills it in
+        let at = gps.reading(1, HERE, now + 20_000).unwrap();
+        assert!(m.fix(at));
+        assert_eq!(m.spot.unwrap(), Spot { date: DAY, minute: 600, pos: Some(HERE), level: Some(3) });
+        // while the readings keep coming, a tap saves the position at once
+        let mut fresh = Model::new();
+        gps.reading(1, HERE, now + 21_000);
+        fresh.tap(true, DAY, 601, gps.current(now + 21_500), true);
+        assert_eq!(fresh.spot.unwrap().pos, Some(HERE));
+        assert!(!fresh.waiting);
     }
 }

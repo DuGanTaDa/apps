@@ -16,7 +16,7 @@ fn main() {}
 mod device {
     use crate::clock::Date;
     use crate::model::{BLOB_LEN, Model, Tap};
-    use crate::nav::{Pos, Track};
+    use crate::nav::{LastFix, Pos, Track};
     use crate::view::{Gps, Screen, frame, on_button, screen};
     use cmf_wp2_app::{Api, BUTTON, CROWN, GPS, PAUSE, RESUME, TOUCH_DOWN};
     use cmf_wp2_ui::haptic::{DONE, Motor, TICK};
@@ -41,7 +41,8 @@ mod device {
         api: &'static Api,
         m: Model,
         gps_ok: bool,
-        fix: Option<Pos>,
+        /// Where the watch is now: forgotten when the fix is lost or the readings stop.
+        last_fix: LastFix,
         track: Track,
         shown: Option<Screen>,
         motor: Motor,
@@ -52,7 +53,7 @@ mod device {
 
     impl App {
         fn gps(&self) -> Gps {
-            match (self.gps_ok, self.fix) {
+            match (self.gps_ok, self.last_fix.current(self.api.now())) {
                 (false, _) => Gps::Off,
                 (true, None) => Gps::Searching,
                 (true, Some(p)) => Gps::Fix(p),
@@ -83,12 +84,12 @@ mod device {
         }
 
         fn read_fix(&mut self) {
-            let Some(f) = self.api.gps_fix() else { return };
-            if f.fix == 0 || (f.lat_e7 == 0 && f.lon_e7 == 0) {
+            let Some(f) = self.api.gps_fix() else {
+                self.last_fix.clear();
                 return;
-            }
-            let at = Pos { lat_e7: f.lat_e7, lon_e7: f.lon_e7 };
-            self.fix = Some(at);
+            };
+            // a reading without a fix forgets the position: the last good one may be outside the garage
+            let Some(at) = self.last_fix.reading(f.fix, Pos { lat_e7: f.lat_e7, lon_e7: f.lon_e7 }, f.ms) else { return };
             self.track.update(at, self.api.now());
             if self.m.fix(at) {
                 self.save();
@@ -99,7 +100,12 @@ mod device {
         fn wait(&self) -> u32 {
             let now = self.api.now();
             let left = |at: Option<u32>, ms: u32| at.map_or(u32::MAX, |t| ms.saturating_sub(now.wrapping_sub(t)));
-            TICK_MS.min(left(self.turned, SETTLE_MS)).min(left(self.asked, ASK_MS)).min(self.motor.wait().unwrap_or(u32::MAX))
+            // wakes when the position gets too old, so the screen stops showing the way from it
+            TICK_MS
+                .min(left(self.turned, SETTLE_MS))
+                .min(left(self.asked, ASK_MS))
+                .min(self.last_fix.expires_in(now).unwrap_or(u32::MAX))
+                .min(self.motor.wait().unwrap_or(u32::MAX))
         }
     }
 
@@ -111,7 +117,7 @@ mod device {
             m.load(&blob[..n as usize]);
         }
         let gps_ok = api.gps(true) == 0;
-        let mut app = App { api, m, gps_ok, fix: None, track: Track::default(), shown: None, motor: Motor::new(api), turned: None, asked: None };
+        let mut app = App { api, m, gps_ok, last_fix: LastFix::default(), track: Track::default(), shown: None, motor: Motor::new(api), turned: None, asked: None };
         let mut paused = false;
         app.draw(true);
         loop {
@@ -151,7 +157,7 @@ mod device {
                 RESUME => {
                     paused = false;
                     // the loader turned the GPS off while paused: the old fix and the way you walked are stale
-                    app.fix = None;
+                    app.last_fix.clear();
                     app.track.clear();
                     app.draw(true);
                 }
@@ -163,7 +169,7 @@ mod device {
                     let shown = app.screen();
                     let (date, minute) = now_local(api);
                     let hit = on_button(&shown, i32::from(e.x), i32::from(e.y));
-                    match app.m.tap(hit, date, minute, app.fix, app.gps_ok) {
+                    match app.m.tap(hit, date, minute, app.last_fix.current(api.now()), app.gps_ok) {
                         Tap::Parked => {
                             app.asked = None;
                             app.save();

@@ -116,6 +116,45 @@ impl Track {
     }
 }
 
+/// A position this old is no longer where you are: the fixes come about once a second, so they have stopped.
+pub const FIX_MAX_AGE_MS: u32 = 5_000;
+
+/// Where you are now: the last position the GPS gave, until it loses the fix or stops reporting.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LastFix {
+    at: Option<(Pos, u32)>,
+}
+
+impl LastFix {
+    /// One GPS reading, read at `ms`: `quality` 0 is no fix, and so is the 0, 0 the receiver gives without one.
+    /// A reading without a fix forgets the position (it must not stand in for where you are now); `Some` when the
+    /// reading is a position.
+    pub fn reading(&mut self, quality: u8, at: Pos, ms: u32) -> Option<Pos> {
+        if quality == 0 || (at.lat_e7 == 0 && at.lon_e7 == 0) {
+            self.at = None;
+            return None;
+        }
+        self.at = Some((at, ms));
+        Some(at)
+    }
+
+    /// The position, while it is no older than [`FIX_MAX_AGE_MS`].
+    pub fn current(&self, now: u32) -> Option<Pos> {
+        let (at, ms) = self.at?;
+        (now.wrapping_sub(ms) < FIX_MAX_AGE_MS).then_some(at)
+    }
+
+    /// How long until the position is too old, while there is one: when the screen has to be drawn again.
+    pub fn expires_in(&self, now: u32) -> Option<u32> {
+        let (_, ms) = self.at?;
+        FIX_MAX_AGE_MS.checked_sub(now.wrapping_sub(ms)).filter(|&left| left > 0)
+    }
+
+    pub fn clear(&mut self) {
+        self.at = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +224,30 @@ mod tests {
         t.update(moved(A, 0, 1000), 2000); // 11 m east
         assert_eq!(compass(t.course(2000).unwrap()), "E");
         assert_eq!(t.course(2000 + COURSE_MS), None);
+    }
+
+    #[test]
+    fn the_last_fix_goes_with_the_fix_and_with_time() {
+        let mut f = LastFix::default();
+        assert_eq!((f.current(0), f.expires_in(0)), (None, None));
+        assert_eq!(f.reading(1, A, 1000), Some(A));
+        assert_eq!(f.current(1000), Some(A));
+        assert_eq!(f.expires_in(1000), Some(FIX_MAX_AGE_MS));
+        // no reading after it: still there just before the limit, gone at it
+        assert_eq!(f.current(1000 + FIX_MAX_AGE_MS - 1), Some(A));
+        assert_eq!(f.expires_in(1000 + FIX_MAX_AGE_MS - 1), Some(1));
+        assert_eq!((f.current(1000 + FIX_MAX_AGE_MS), f.expires_in(1000 + FIX_MAX_AGE_MS)), (None, None));
+        // a new reading brings it back
+        assert_eq!(f.reading(2, A, 9000), Some(A));
+        assert_eq!(f.current(9500), Some(A));
+        // a reading without a fix, or with the receiver's 0, 0, forgets it at once
+        assert_eq!(f.reading(0, A, 10_000), None);
+        assert_eq!(f.current(10_000), None);
+        f.reading(1, A, 11_000);
+        assert_eq!(f.reading(1, Pos { lat_e7: 0, lon_e7: 0 }, 12_000), None);
+        assert_eq!(f.current(12_000), None);
+        // the millisecond clock wrapping is not an old fix
+        f.reading(1, A, u32::MAX - 500);
+        assert_eq!(f.current(1000), Some(A));
     }
 }
