@@ -375,11 +375,18 @@ impl Guide {
 /// When to write the blob: every [`SAVE_POINTS`] new points, or [`SAVE_MS`] after the first unsaved one, or now.
 pub const SAVE_POINTS: u16 = 4;
 pub const SAVE_MS: u32 = 30_000;
+/// After a failed write the next try waits this long, twice as long after each further failure...
+pub const RETRY_MS: u32 = 5_000;
+/// ...up to this.
+pub const RETRY_MAX_MS: u32 = 60_000;
 
 #[derive(Default)]
 pub struct SaveGate {
     unsaved: u16,
     since: u32,
+    /// Writes that failed in a row, and when the last one did.
+    failures: u8,
+    failed_at: u32,
 }
 
 impl SaveGate {
@@ -390,7 +397,12 @@ impl SaveGate {
         self.unsaved = self.unsaved.saturating_add(1);
     }
 
+    /// Whether to write now. After a failed write the unsaved points stay pending, and this holds off until
+    /// [`Self::retry_ms`] has passed since the failure.
     pub fn due(&self, now: u32) -> bool {
+        if self.failures > 0 && now.wrapping_sub(self.failed_at) < self.retry_ms() {
+            return false;
+        }
         self.unsaved >= SAVE_POINTS || (self.unsaved > 0 && now.wrapping_sub(self.since) >= SAVE_MS)
     }
 
@@ -400,6 +412,19 @@ impl SaveGate {
 
     pub fn saved(&mut self) {
         self.unsaved = 0;
+        self.failures = 0;
+    }
+
+    /// The write failed: what is unsaved stays so, and the next try waits.
+    pub fn failed(&mut self, now: u32) {
+        self.failures = self.failures.saturating_add(1);
+        self.failed_at = now;
+    }
+
+    /// The wait after the last failure: [`RETRY_MS`], doubled per failure in a row, at most [`RETRY_MAX_MS`].
+    pub fn retry_ms(&self) -> u32 {
+        let doublings = self.failures.saturating_sub(1).min(16) as u32;
+        (RETRY_MS << doublings).min(RETRY_MAX_MS)
     }
 }
 
@@ -627,5 +652,88 @@ mod tests {
         assert!(s.due(3_000));
         s.saved();
         assert!(!s.pending());
+    }
+
+    /// One second of the app's loop: writes when the gate says so. `Some(ok)` if a write was tried.
+    fn tick(gate: &mut SaveGate, now: u32, storage_ok: bool) -> Option<bool> {
+        if !gate.due(now) {
+            return None;
+        }
+        if storage_ok {
+            gate.saved();
+        } else {
+            gate.failed(now);
+        }
+        Some(storage_ok)
+    }
+
+    #[test]
+    fn a_failed_save_backs_off_and_stays_pending() {
+        let mut s = SaveGate::default();
+        for _ in 0..SAVE_POINTS {
+            s.changed(0);
+        }
+        // storage down for a minute of one-second ticks: tries at 0, 5, 15, 35 s, not on every tick
+        let tries: Vec<u32> = (0..60).filter(|&sec| tick(&mut s, sec * 1000, false).is_some()).collect();
+        assert_eq!(tries, [0, 5, 15, 35]);
+        assert!(s.pending());
+        // new points in between do not cut the wait short
+        s.changed(36_000);
+        assert!(!s.due(36_000));
+        // the wait stops growing at the cap
+        let mut now = 35_000;
+        for _ in 0..40 {
+            assert!(s.retry_ms() <= RETRY_MAX_MS);
+            assert!(!s.due(now + s.retry_ms() - 1));
+            now += s.retry_ms();
+            assert_eq!(tick(&mut s, now, false), Some(false));
+        }
+        assert_eq!(s.retry_ms(), RETRY_MAX_MS);
+        assert!(s.pending());
+    }
+
+    #[test]
+    fn points_are_saved_once_storage_recovers() {
+        let mut trail = Trail::new();
+        let mut gate = SaveGate::default();
+        let mut stored = [0u8; 4096];
+        let mut stored_len = 0;
+        let (mut tries, mut failed) = (0, 0);
+        // walking north at 2 m/s, a fix a second; the first three writes fail, then storage works again
+        for sec in 0..120u32 {
+            let now = sec * 1000;
+            if trail.offer(at(sec as i32 * 2, 0)) {
+                gate.changed(now);
+            }
+            if gate.due(now) {
+                tries += 1;
+                if failed < 3 {
+                    failed += 1;
+                    gate.failed(now);
+                } else {
+                    stored_len = trail.encode(Mode::Start, false, &mut stored);
+                    gate.saved();
+                }
+            }
+            if failed < 3 || tries == 3 {
+                // nothing written yet, and every point so far is still held
+                assert_eq!(stored_len, 0, "at {sec} s");
+                assert!(gate.pending() || trail.len() < 2, "at {sec} s");
+            }
+        }
+        assert_eq!(failed, 3);
+        assert!(tries > 3 && tries < 30, "{tries} tries");
+        // the points from before and during the outage are in the blob
+        let mut back = Trail::new();
+        assert_eq!(back.decode(&stored[..stored_len]), Some((Mode::Start, false)));
+        assert!(back.len() >= trail.len() - SAVE_POINTS as usize, "{} of {}", back.len(), trail.len());
+        assert_eq!(back.points(), &trail.points()[..back.len()]);
+        assert_eq!(back.start(), Some(at(0, 0)));
+        // and after the recovery the gate is back to its normal pace: no wait left over
+        assert_eq!(gate.retry_ms(), RETRY_MS);
+        for _ in 0..SAVE_POINTS {
+            gate.changed(200_000);
+        }
+        assert!(gate.due(200_000));
     }
 }

@@ -59,6 +59,9 @@ mod device {
             let n = self.trail.encode(self.guide.mode, self.imperial, &mut self.blob[..]);
             if self.api.save(&self.blob[..n]) == 0 {
                 self.gate.saved();
+            } else {
+                // the points stay in the trail and unsaved; the gate waits before the next try
+                self.gate.failed(self.api.now());
             }
         }
 
