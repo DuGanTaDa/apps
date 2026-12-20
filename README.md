@@ -11,6 +11,7 @@ An app runs on a watch with the patched firmware and the App Loader, both on the
 |---|---|
 | [`reader`](apps/reader) | Offline text and Markdown, bookmarks, search and tasks. Transfer documents with FMC Reader for Android or the web |
 | [`storage`](apps/storage) | Writable capacity, installed apps, watch faces and system reservations |
+| [`cmf-doom`](apps/cmf-doom) | Play DOOM offline after a one-time Bluetooth data install through CMF Arcade |
 | [`vibration-lab`](apps/vibration-lab) | A test bench for the vibration motor. The template for new apps |
 | [`ui-gallery`](apps/ui-gallery) | The stock firmware's widgets as an app can use them |
 | [`orbit`](apps/orbit) | Round-screen Pong: turn the crown to keep the ball inside the ring |
@@ -33,9 +34,12 @@ An app runs on a watch with the patched firmware and the App Loader, both on the
 | [`before-i-go`](apps/before-i-go) | A checklist for the door, keys, wallet, phone, that starts over once it is done; a built-in list until FMC Companion can edit it |
 | [`did-i-already`](apps/did-i-already) | Took meds, fed the cat, locked the door: one tap marks it done today with the time; a built-in list until FMC Companion can edit it |
 | [`workout`](apps/workout) | Heart rate with its zone color, elapsed time, and on outdoor runs distance and pace from the watch's GPS; a buzz on each zone change and a summary at the end |
+| [`fall-alert`](apps/fall-alert) | While open, asks "Are you OK?" after a hard fall and, with no answer, has the phone send a web request to a service you set up (needs FMC Companion; a helper, not an emergency device) |
 | [`wallet`](apps/wallet) | Boarding passes, tickets, gym and library cards as QR, Code 128 or PDF417 codes on a white screen; cards come from the phone (needs FMC Companion on an iPhone) |
 | [`moody-teas`](apps/moody-teas) | A Moody Teas member code to scan at the register, with the leaves, sent over by the Moody Teas phone app |
+| [`backtrack`](apps/backtrack) | Drops GPS points as you walk and points the way back to the start, straight or along the trail |
 
+| [`where-i-parked`](apps/where-i-parked) | One tap saves where and when you parked; later an arrow and the distance lead back to it, with the garage level on the crown |
 ## Make your own app
 
 You need git, [uv](https://docs.astral.sh/uv/), [Rust](https://rustup.rs) with
