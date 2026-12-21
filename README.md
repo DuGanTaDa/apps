@@ -13,8 +13,6 @@ This README doesn't list them: a new app needs no change here. Good starting poi
 [`vibration-lab`](apps/vibration-lab) (the template for new apps), [`ui-gallery`](apps/ui-gallery) (the stock
 widgets) and [`sky-hop`](apps/sky-hop) (a game).
 
-| [`where-i-parked`](apps/where-i-parked) | One tap saves where and when you parked; later an arrow and the distance lead back to it, with the garage level on the crown |
-| [`ringtone`](apps/ringtone) | Your own call ringtone on the Watch 3 Pro, cut from a video or a sound on the iPhone (needs FMC Companion) |
 ## Make your own app
 
 You need git, [uv](https://docs.astral.sh/uv/), [Rust](https://rustup.rs) with
