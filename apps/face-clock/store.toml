@@ -1,6 +1,0 @@
-# The app's listing in the FMC store (README.md, "store.toml"). The page's body is store.md.
-name = "Face Clock"
-summary = "A plain watch face in the stock look: the time, the date, the battery and a ring for the minute"
-version = "0.1.0"
-author = "fmctools"
-screenshots = ["shots/face.png", "shots/aod.png"]
