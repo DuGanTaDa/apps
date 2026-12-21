@@ -672,6 +672,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "row-counter"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+]
+
+[[package]]
 name = "sale-price"
 version = "0.1.0"
 dependencies = [
