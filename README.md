@@ -39,6 +39,7 @@ the figOS firmware instead.
 | [`wallet`](apps/wallet) | Boarding passes, tickets, gym and library cards as QR, Code 128 or PDF417 codes on a white screen; cards come from the phone (needs FMC Companion on an iPhone) |
 | [`moody-teas`](apps/moody-teas) | A Moody Teas member code to scan at the register, with the leaves, sent over by the Moody Teas phone app; a steep timer for every tea; whether Moody Teas is at a market today |
 | [`backtrack`](apps/backtrack) | Drops GPS points as you walk and points the way back to the start, straight or along the trail |
+| [`tip-and-split`](apps/tip-and-split) | The tip and what each person owes, shares rounded up to the cent; tip and party size are kept |
 
 | [`where-i-parked`](apps/where-i-parked) | One tap saves where and when you parked; later an arrow and the distance lead back to it, with the garage level on the crown |
 | [`ringtone`](apps/ringtone) | Your own call ringtone on the Watch 3 Pro, cut from a video or a sound on the iPhone (needs FMC Companion) |
