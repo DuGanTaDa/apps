@@ -1,0 +1,13 @@
+[package]
+name = "pull"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-wp2-app.workspace = true
+face-kit.workspace = true
+
+[[bin]]
+name = "pull"
+bench = false
