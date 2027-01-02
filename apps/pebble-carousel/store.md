@@ -1,3 +1,7 @@
+Category: Games
+
+Companion: Standalone
+
 Read the current time across the colored band. Each digit rolls independently as the time changes. The weekday and date sit above the reels.
 
 Tap anywhere to see minutes and seconds. Tap again to return to the 24-hour clock. The always-on display shows the time and date in dim grey on black.
