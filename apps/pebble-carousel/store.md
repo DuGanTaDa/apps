@@ -1,5 +1,4 @@
-Category: Games
-
+Category: Watchfaces
 Companion: Standalone
 
 Read the current time across the colored band. Each digit rolls independently as the time changes. The weekday and date sit above the reels.
